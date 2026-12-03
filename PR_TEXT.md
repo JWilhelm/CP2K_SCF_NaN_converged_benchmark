@@ -26,11 +26,13 @@ Co₂MnGe (PBE, k-points, Broyden mixing, `ALPHA 0.05`), last SCF steps, energie
 
 The two columns differ already at steps 101-102 because a diverging SCF is not reproducible from run to run.
 
-Three magnetic solids (Sr₂CuO₂Cl₂, default `ALPHA 0.2`; Co₂MnGe and Pd₂MnSn, `ALPHA 0.05`), each run twice: the current master prints "SCF run converged" (above: `*** SCF run converged in 103 steps ***`) with a NaN density in 6 of 6 runs, this PR stops with an error message in 6 of 6. Converging runs are not changed by this PR, which only adds a sum and an abort (evidence: the regtests below); 16 converging inputs are compared run by run in the repository, where long Broyden histories differ from run to run with either binary. Inputs, outputs, scripts, per-case table: https://github.com/JWilhelm/CP2K_SCF_NaN_converged_benchmark
+Three magnetic solids were each run twice: Sr₂CuO₂Cl₂ with the default `ALPHA 0.2`, Co₂MnGe and Pd₂MnSn with `ALPHA 0.05`. The current CP2K master prints "SCF run converged" with a NaN density. With a NaN density, this PR stops with the error message "The SCF diverged: the density matrix contains NaN or Inf. Reduce MIXING%ALPHA or change MIXING%METHOD." Converging runs are not changed by this PR, which only adds a sum and an abort.
+
+All inputs and outputs are here: https://github.com/JWilhelm/CP2K_SCF_NaN_converged_benchmark
 
 ## Changes
 
-One file, +12/-1 lines. `cp_sm_mix`, called by direct, Broyden, Pulay and Kerker mixing, also sums |ΔP| (a sum keeps NaN and Inf) and aborts if `abnormal_value` flags it: "The SCF diverged: the density matrix contains NaN or Inf. Reduce MIXING%ALPHA or change MIXING%METHOD."
+One file, +12/-1 lines. `cp_sm_mix`, called by direct, Broyden, Pulay and Kerker mixing, also sums |ΔP| (a sum keeps NaN and Inf) and aborts if `abnormal_value` flags it.
 
 ```fortran
 ! before
@@ -52,4 +54,4 @@ END IF
 
 ## Tests
 
-Regtests (6743 of the CI's 6979 run in this build): 6742 correct; `QS/regtest-rtbse-gxac/h2_pade_ft` aborts identically with the current master. They ran on the current master 0fa5e2d5b4 plus this change; the PR branch is rebased on 448544f62, with `qs_scf_methods.F` and `mathlib.F` unchanged in between.
+No regtest reference values change: this PR adds no regtest and updates none.
