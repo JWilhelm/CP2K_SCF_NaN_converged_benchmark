@@ -38,3 +38,17 @@ for c in ("Co2MnGe", "Pd2MnSn", "Sr2CuO2Cl2"):
         a1, o1 = scf(f"{c}/{b}_1/run.out")
         a2, o2 = scf(f"{c}/{b}_2/run.out")
         print(f"| {c} | {b} | {first_diff(a1, a2)} | {o1} | {o2} |")
+print("\n| input | first differing step, current master run 1 vs 2 | current master run 1 | current master run 2 | first differing step, fix run 1 vs 2 | fix run 1 | fix run 2 |\n|---|---|---|---|---|---|---|")
+same = {"master": 0, "fix": 0, "cross": 0}
+for c in sorted(os.listdir("converging_runs/current_master")):
+    m1, om1 = scf(f"converging_runs/current_master/{c}/run.out")
+    m2, om2 = scf(f"converging_runs/current_master_2/{c}/run.out")
+    f1, of1 = scf(f"converging_runs/with_fix/{c}/run.out")
+    f2, of2 = scf(f"converging_runs/with_fix_2/{c}/run.out")
+    d1, d2 = first_diff(m1, m2), first_diff(f1, f2)
+    same["master"] += om1 == om2
+    same["fix"] += of1 == of2
+    same["cross"] += om1 == of1
+    print(f"| {c} | {d1 if d1 else 'none (identical)'} | {om1} | {om2} | {d2 if d2 else 'none (identical)'} | {of1} | {of2} |")
+print(f"\nSame outcome (status and number of SCF steps): current master run 1 vs 2 in {same['master']} of 16, fix run 1 vs 2 in {same['fix']} of 16, "
+      f"current master run 1 vs fix run 1 in {same['cross']} of 16.")
