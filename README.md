@@ -2,7 +2,7 @@
 
 Benchmark for the CP2K pull request "SCF: abort when the density matrix contains NaN instead of printing "SCF run converged"".
 
-PR: (link added when opened)
+PR: https://github.com/cp2k/cp2k/pull/6755
 
 ## Issue
 
