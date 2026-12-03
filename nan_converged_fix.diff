@@ -1,0 +1,60 @@
+diff --git a/src/qs_scf_methods.F b/src/qs_scf_methods.F
+index 54f3ea57a..662b4f127 100644
+--- a/src/qs_scf_methods.F
++++ b/src/qs_scf_methods.F
+@@ -46,6 +46,7 @@ MODULE qs_scf_methods
+                                               cholesky_reduce,&
+                                               cholesky_restore
+    USE kinds,                           ONLY: dp
++   USE mathlib,                         ONLY: abnormal_value
+    USE message_passing,                 ONLY: mp_para_env_type
+    USE parallel_gemm_api,               ONLY: parallel_gemm
+    USE qs_density_mixing_types,         ONLY: mixing_storage_type
+@@ -562,15 +563,17 @@ CONTAINS
+ 
+       INTEGER                                            :: handle, i, iblock_col, iblock_row, j
+       LOGICAL                                            :: found
++      REAL(KIND=dp)                                      :: delta_sum
+       REAL(KIND=dp), DIMENSION(:, :), POINTER            :: p_delta_block, p_new_block, p_old_block
+       TYPE(dbcsr_iterator_type)                          :: iter
+ 
+       CALL timeset(routineN, handle)
+       delta = 0.0_dp
++      delta_sum = 0.0_dp
+ 
+ !$OMP PARALLEL DEFAULT(NONE) SHARED(m1, m2, m3, p_mix) &
+ !$OMP PRIVATE(iter, iblock_row, iblock_col, p_new_block, p_old_block, p_delta_block, found, i, j) &
+-!$OMP REDUCTION(MAX:delta)
++!$OMP REDUCTION(MAX:delta) REDUCTION(+:delta_sum)
+       CALL dbcsr_iterator_start(iter, m1)
+       DO WHILE (dbcsr_iterator_blocks_left(iter))
+          CALL dbcsr_iterator_next_block(iter, iblock_row, iblock_col, p_new_block)
+@@ -586,6 +589,7 @@ CONTAINS
+                DO i = 1, SIZE(p_new_block, 1)
+                   p_delta_block(i, j) = p_new_block(i, j) - p_old_block(i, j)
+                   delta = MAX(delta, ABS(p_delta_block(i, j)))
++                  delta_sum = delta_sum + ABS(p_delta_block(i, j))
+                END DO
+             END DO
+          ELSE
+@@ -593,6 +597,7 @@ CONTAINS
+                DO i = 1, SIZE(p_new_block, 1)
+                   p_new_block(i, j) = p_new_block(i, j) - p_old_block(i, j)
+                   delta = MAX(delta, ABS(p_new_block(i, j)))
++                  delta_sum = delta_sum + ABS(p_new_block(i, j))
+                   p_new_block(i, j) = p_old_block(i, j) + p_mix*p_new_block(i, j)
+                END DO
+             END DO
+@@ -602,6 +607,12 @@ CONTAINS
+ !$OMP END PARALLEL
+ 
+       CALL para_env%max(delta)
++      ! MAX drops NaN, so a diverged density would count as converged; the sum keeps NaN and Inf
++      CALL para_env%sum(delta_sum)
++      IF (abnormal_value(delta_sum)) THEN
++         CALL cp_abort(__LOCATION__, "The SCF diverged: the density matrix contains NaN or Inf. "// &
++                       "Reduce MIXING%ALPHA or change MIXING%METHOD.")
++      END IF
+ 
+       CALL timestop(handle)
+ 
